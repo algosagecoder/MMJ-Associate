@@ -1,31 +1,14 @@
-name: Build Web Desktop Application
+name: Build Windows Desktop Application
 
 on:
-  push:
-    branches:
-      - master
-      - main
-      - develop
-    paths:
-      - 'web/**'
-      - '.github/workflows/desktop.yml'
-  pull_request:
-    branches:
-      - master
-      - main
-      - develop
-    paths:
-      - 'web/**'
   workflow_dispatch:
 
+env:
+  VITE_API_BASE_URL: https://mmj-associate.onrender.com/api/v1
+
 jobs:
-  env:
-    VITE_API_BASE_URL: https://mmj-associate.onrender.com/api/v1
   build-windows:
     runs-on: windows-latest
-    strategy:
-      matrix:
-        node-version: [22]
 
     steps:
       - uses: actions/checkout@v4
@@ -33,118 +16,21 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: ${{ matrix.node-version }}
-          cache: 'npm'
-          cache-dependency-path: 'web/package-lock.json'
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
 
       - name: Install dependencies
         working-directory: ./web
-        run: npm ci
+        run: npm ci --include=dev
 
-      - name: Build TypeScript
+      - name: Build Windows EXE
         working-directory: ./web
-        run: npm run build
+        run: npm run electron:build -- --win nsis --x64 --publish never
 
-      - name: Build Electron app (Windows)
-        working-directory: ./web
-        run: npm run electron:build -- --win nsis
-      
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
           name: dataentry-pro-windows
           path: web/release/*.exe
-          if-no-files-found: warn
-
-  build-macos:
-    runs-on: macos-latest
-    strategy:
-      matrix:
-        node-version: [22]
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${{ matrix.node-version }}
-          cache: 'npm'
-          cache-dependency-path: 'web/package-lock.json'
-
-      - name: Install dependencies
-        working-directory: ./web
-        run: npm ci
-
-      - name: Build TypeScript
-        working-directory: ./web
-        run: npm run build
-
-      - name: Build Electron app (macOS)
-        working-directory: ./web
-        run: npm run electron:build -- --mac dmg
-      
-      - name: Upload macOS DMG
-        uses: actions/upload-artifact@v4
-        with:
-          name: dataentry-pro-macos
-          path: web/release/*.dmg
-          if-no-files-found: warn
-
-  build-linux:
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        node-version: [22]
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${{ matrix.node-version }}
-          cache: 'npm'
-          cache-dependency-path: 'web/package-lock.json'
-
-      - name: Install dependencies
-        working-directory: ./web
-        run: npm ci
-
-      - name: Build TypeScript
-        working-directory: ./web
-        run: npm run build
-
-      - name: Build Electron app (Linux)
-        working-directory: ./web
-        run: npm run electron:build -- --linux AppImage
-      
-      - name: Upload Linux AppImage
-        uses: actions/upload-artifact@v4
-        with:
-          name: dataentry-pro-linux
-          path: web/release/*.AppImage
-          if-no-files-found: warn
-
-  create-release:
-    needs: [build-windows, build-macos, build-linux]
-    runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/v')
-    
-    steps:
-      - uses: actions/checkout@v4
-      
-      - name: Download all artifacts
-        uses: actions/download-artifact@v4
-        with:
-          path: ./release-artifacts
-      
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v1
-        with:
-          files: release-artifacts/**/*
-          draft: false
-          prerelease: false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
+          if-no-files-found: error
