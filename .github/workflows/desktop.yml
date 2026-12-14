@@ -19,6 +19,8 @@ on:
   workflow_dispatch:
 
 jobs:
+  env:
+    VITE_API_BASE_URL: https://mmj-associate.onrender.com/api/v1
   build-windows:
     runs-on: windows-latest
     strategy:
